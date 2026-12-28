@@ -114,13 +114,13 @@ def classify_log(log: str, stage: str="") -> dict:
 
     return {"category":"unknown", "subreason": None, "evidence": [], "confidence": 0.0}
 
-def extract_error_snippet(log: str, max_lines: int=20) -> str:
+def extract_error_snippet(log: str, max_lines: int=40) -> str:
     if not log:
         return ""
     lines = log.splitlines()
-    # find last traceback or error
+    # find last traceback or error — keep enough for the popup (not the table cell)
     for i, l in enumerate(lines):
         if "Traceback" in l or "ERROR" in l or "FAILED" in l:
             start = max(0, i-2)
-            return "\n".join(lines[start:start+max_lines])[:2000]
-    return "\n".join(lines[-max_lines:])[:2000]
+            return "\n".join(lines[start:start+max_lines])[:2500]
+    return "\n".join(lines[-max_lines:])[:2500]

@@ -57,37 +57,55 @@ class HistoryStore:
                 pass
         return self._mem.get(test_name)
 
-    def timeline(self, test_name: str, n: int = 5) -> list:
-        """Return last n runs for test_name as [{build, status, timestamp, version}, ...] newest last."""
+    def timeline(self, test_name: str, n: int = 6) -> list:
+        """Return last n *real* PASS/FAIL runs (oldest→newest). Never emits NOT_FOUND."""
+        raw: list[dict] = []
         if self.backend == "sqlite":
             try:
                 con = sqlite3.connect(self.sqlite_path)
+                # pull extra rows so we can filter non-real statuses
                 cur = con.execute(
                     "SELECT build, status, timestamp, version FROM test_runs WHERE test_name=? ORDER BY timestamp DESC LIMIT ?",
-                    (test_name, n),
+                    (test_name, max(n * 3, n)),
                 )
                 rows = cur.fetchall()
                 con.close()
-                # return oldest first for timeline left->right
-                return [{"build": r[0], "status": r[1], "date": (r[2] or "")[:10], "version": r[3] or ""} for r in reversed(rows)]
+                for r in reversed(rows):
+                    st = (r[1] or "").upper()
+                    if st not in ("PASS", "FAIL"):
+                        continue
+                    raw.append(
+                        {
+                            "build": r[0] or "",
+                            "status": st,
+                            "date": (r[2] or "")[:10],
+                            "version": r[3] or r[0] or "",
+                            "log_url": "",
+                        }
+                    )
             except Exception:
                 pass
-        # fallback: synthesize from history_pass_rate if no per-build data
-        meta = self.lookup(test_name)
-        if meta:
-            total = meta.get("total_runs", 0)
-            passes = meta.get("passes", 0)
-            # synthesize n dots: distribute passes proportionally
-            if total > 0:
-                rate = passes / max(total, 1)
-                # create n-1 historical + current (current is in caller, but we synthesize)
-                hist = []
-                for i in range(n):
-                    # simple: fill with PASS up to rate, rest FAIL
-                    is_pass = (i / n) < rate
-                    hist.append({"build": f"#{total-n+i+1}" if total>=n else f"run-{i+1}", "status": "PASS" if is_pass else "FAIL", "date": meta.get("last_seen","")[:10], "version": ""})
-                return hist
-        return []
+        if not raw:
+            mem = getattr(self, "_mem_timeline", {}).get(test_name)
+            if mem:
+                for h in mem:
+                    st = (h.get("status") or "").upper()
+                    if st not in ("PASS", "FAIL"):
+                        continue
+                    raw.append(
+                        {
+                            "build": h.get("build", ""),
+                            "status": st,
+                            "date": h.get("date", ""),
+                            "version": h.get("version") or h.get("build", ""),
+                            "log_url": h.get("log_url", ""),
+                        }
+                    )
+        # Do NOT synthesize fake PASS/FAIL dots from aggregate rates — that
+        # invents history and confuses "last N runs" semantics.
+        if len(raw) > n:
+            raw = raw[-n:]
+        return raw
 
     def record_run(self, results: list, build: str="", version: str=""):
         """Record a run's results into store."""

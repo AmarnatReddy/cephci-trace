@@ -30,7 +30,8 @@ def main(ctx, config):
 @click.option("--channel", default="nightly")
 @click.option("--prev-build", default=None, help="prev build version/channel")
 @click.option("--github-token", default=None)
-@click.option("--log-base", default=None, help="log server base http://9.11.121.102/logs")
+@click.option("--log-base", default=None, help="log server base e.g. http://9.11.121.102/logs (IBM layout under /IBM/<stream>/<rhel>/<sanity|bvt|regression>/…)")
+@click.option("--job-kind", default=None, type=click.Choice(["sanity","bvt","regression","extended_regression","executor","released"]), help="log lane under /mnt/cephci (auto from job name if omitted)")
 @click.option("--local-junit", default=None, type=click.Path(exists=True), help="local JUnit XML for offline")
 @click.option("--trace-json", default=None, type=click.Path(exists=True), help="local synthetic trace.json")
 @click.option("--output-dir", default=None, help="report output dir (default reports/trace-<build>)")
@@ -39,7 +40,7 @@ def main(ctx, config):
 @click.option("--notify-owner", is_flag=True, help="notify new test owners")
 @click.option("--with-llm", is_flag=True, help="enable LLM hybrid (needs ollama/watsonx on 10.64.66.91)")
 @click.pass_context
-def analyze(ctx, job, build, jenkins_url, jenkins_user, jenkins_token, manifest, channel, prev_build, github_token, log_base, local_junit, trace_json, output_dir, publish, rerun, notify_owner, with_llm):
+def analyze(ctx, job, build, jenkins_url, jenkins_user, jenkins_token, manifest, channel, prev_build, github_token, log_base, job_kind, local_junit, trace_json, output_dir, publish, rerun, notify_owner, with_llm):
     cfg=ctx.obj["config"]
     jenkins_url = jenkins_url or cfg.get("jenkins",{}).get("url")
     jenkins_user = jenkins_user or cfg.get("jenkins",{}).get("user")
@@ -47,11 +48,15 @@ def analyze(ctx, job, build, jenkins_url, jenkins_user, jenkins_token, manifest,
     manifest = manifest or cfg.get("manifest",{}).get("url")
     channel = channel or cfg.get("manifest",{}).get("channel","nightly")
     log_base = log_base or cfg.get("log_server",{}).get("base_url") or cfg.get("log_base")
+    if job_kind:
+        cfg.setdefault("history", {})["job_kind"] = job_kind
     if with_llm:
         # enable llm in cfg for this run
         cfg.setdefault("llm", {})["enabled"] = True
 
-    console.print(f"[bold cyan]cephci-trace analyze[/] job={job} build={build} manifest={manifest} channel={channel} log_base={log_base or 'jenkins'} llm={'on' if with_llm or cfg.get('llm',{}).get('enabled') else 'off'}")
+    from .utils.log_paths import infer_job_kind
+    kind = job_kind or cfg.get("history", {}).get("job_kind") or infer_job_kind(job_name=job, path=log_base or "")
+    console.print(f"[bold cyan]cephci-trace analyze[/] job={job} build={build} kind={kind} manifest={manifest} channel={channel} log_base={log_base or 'jenkins'} llm={'on' if with_llm or cfg.get('llm',{}).get('enabled') else 'off'}")
 
     if not output_dir:
         output_dir = f"{cfg.get('report',{}).get('output_dir','./reports')}/trace-{build}"

@@ -41,10 +41,12 @@ class Classification:
     is_new_test: bool = False
     owner: str = ""
     history_pass_rate: float | None = None
-    history_timeline: list = field(default_factory=list)  # [{build, status, date}]
+    history_timeline: list = field(default_factory=list)  # [{build, status, date, version}]
     history_total_runs: int = 0
     # general
     log_snippet: str = ""
+    log_url: str = ""
+    trace_src: str = ""  # relative path under report dir, e.g. traces/000.txt
     suggested_action: str = ""
 
 @dataclass

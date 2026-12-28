@@ -22,6 +22,11 @@ class JSONReporter:
                     "is_new_test": c.is_new_test,
                     "owner": c.owner,
                     "history_pass_rate": c.history_pass_rate,
+                    "history_timeline": c.history_timeline,
+                    "history_total_runs": c.history_total_runs,
+                    "log_url": c.log_url,
+                    "log_chars": len(c.log_snippet or ""),
+                    "trace_src": c.trace_src,
                     "suggested_action": c.suggested_action,
                 } for c in result.classifications
             ],

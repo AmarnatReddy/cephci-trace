@@ -15,6 +15,8 @@ github:
   token: ${GITHUB_TOKEN:-}
   ceph_repo: ceph/ceph
   cephci_repo: red-hat-storage/cephci
+  # optional local clone for faster blame; otherwise GitHub API is used
+  # cephci_path: /opt/cephci
   qe_manifest_repo: ibmstorage/qe-ceph-manifest
   api_base: https://api.github.com
 
@@ -34,6 +36,8 @@ classification:
   rerun_delay_seconds: 60
   notify_new_script_owner: true
   product_confidence_threshold: 0.6
+  # cephci test-file commits newer than this → lean script
+  cephci_recent_days: 45
 
 ceph_pr:
   component_map:
@@ -62,6 +66,12 @@ history:
   sqlite_path: .trace/history.db
   json_path: .trace/history.json
   new_threshold_runs: 5
+  timeline_runs: 6          # last N real PASS/FAIL executions to show
+  timeline_scan_runs: 80    # how many recent build dirs to scan on mount
+  # job_kind auto-inferred from --job / path if omitted:
+  #   sanity | bvt | regression | extended_regression
+  # job_kind: sanity
+  mount_root: /mnt/cephci   # local mount mirroring http://…/logs/IBM/...
   polarion_url: ${POLARION_URL:-}
   polarion_token: ${POLARION_TOKEN:-}
 
