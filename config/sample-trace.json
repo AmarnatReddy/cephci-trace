@@ -1,0 +1,10 @@
+{
+  "build": {"job": "cephci-bvt", "number": "395", "version": "20.2.2-395"},
+  "results": [
+    {"name": "test_setup", "suite": "bvt", "status": "FAILED", "stage": "setup", "log": "Failed to download https://public.dhe.ibm.com/ibmdl/export/pub/storage/ceph/testing/IBM-CEPH-9.9.2-202612230606.ci.0/IBM-CEPH-9.9.2-202612230606.ci.0-rhel10.repo 404 Not Found\n yum repo unreachable"},
+    {"name": "test_deploy_images", "suite": "sanity", "status": "FAILED", "stage": "setup", "log": "Failed to pull image preprod.icr.io/cp/ibm-ceph/ceph-9-rhel10:v9.9.2-32435 ImagePullBackOff manifest unknown"},
+    {"name": "test_rgw_buckets", "suite": "sanity", "status": "FAILED", "stage": "test", "log": "AssertionError: expected 200 got 500\nceph health detail: OSD_DOWN pg stuck\nTraceback at tests/rgw/test_buckets.py:88"},
+    {"name": "test_cephfs_mount", "suite": "sanity", "status": "FAILED", "stage": "test", "log": "Traceback (most recent call last):\n  File \"cephci/utils/ceph.py\", line 42, in mount\n    AttributeError: 'CephFS' object has no attribute 'mount_v2'", "owner": "carol@ibm.com"},
+    {"name": "test_rbd_clone", "suite": "sanity", "status": "PASSED", "stage": "test", "log": ""}
+  ]
+}

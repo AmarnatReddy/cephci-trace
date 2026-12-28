@@ -1,0 +1,43 @@
+[project]
+name = "cephci-trace"
+version = "0.1.1"
+description = "Test Regression Analysis and Classification Engine for cephci"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+authors = [{name="IBM Storage Ceph QE"}]
+keywords = ["ceph", "qa", "triage", "jenkins"]
+dependencies = [
+  "pyyaml>=6.0",
+  "requests>=2.31",
+  "click>=8.1",
+  "jinja2>=3.1",
+  "python-jenkins>=1.8",
+  "rich>=13.0",
+  "pydantic>=2.0",
+  "python-dateutil>=2.8",
+  "beautifulsoup4>=4.12",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov", "ruff", "mypy"]
+server = ["fastapi>=0.110", "uvicorn>=0.29"]
+llm = ["openai>=1.0"]
+
+[project.scripts]
+cephci-trace = "cephci_trace.cli:main"
+
+[project.urls]
+Repository = "https://github.com/ibmstorage/ceph-qe-jenkins"
+Homepage = "https://github.com/red-hat-storage/cephci"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

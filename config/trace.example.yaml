@@ -1,0 +1,90 @@
+# cephci-trace configuration — copy to trace.yaml and fill secrets via env
+jenkins:
+  url: ${JENKINS_URL:-https://149.81.216.83/}
+  user: ${JENKINS_USER:-trace-bot}
+  token: ${JENKINS_TOKEN:-}
+  crumb_enabled: true
+  timeout: 30
+
+log_server:
+  # HTTP browsable logs — http://9.11.121.102/logs/<job>/<build>/
+  base_url: ${LOG_BASE:-http://9.11.121.102/logs}
+  timeout: 30
+
+github:
+  token: ${GITHUB_TOKEN:-}
+  ceph_repo: ceph/ceph
+  cephci_repo: red-hat-storage/cephci
+  qe_manifest_repo: ibmstorage/qe-ceph-manifest
+  api_base: https://api.github.com
+
+manifest:
+  url: https://raw.githubusercontent.com/ibmstorage/qe-ceph-manifest/main/ibm/9.2.yaml
+  channel: nightly   # nightly | stable | rc | released
+  cache_dir: .cache/manifests
+
+build:
+  prev_build_strategy: auto  # auto | explicit
+  version_pattern: '(\d+\.\d+\.\d+-\d+)'
+
+classification:
+  rerun_on_env: true
+  rerun_on_flaky_script: true
+  rerun_max_attempts: 2
+  rerun_delay_seconds: 60
+  notify_new_script_owner: true
+  product_confidence_threshold: 0.6
+
+ceph_pr:
+  component_map:
+    rgw: ["src/rgw", "src/cls/rgw", "rgw"]
+    rbd: ["src/librbd", "src/cls/rbd", "rbd"]
+    cephfs: ["src/mds", "src/cephfs", "cephfs"]
+    mgr: ["src/mgr", "src/pybind/mgr"]
+    mon: ["src/mon"]
+    osd: ["src/osd"]
+    crimson: ["src/crimson", "crimson"]
+    common: ["src/common", "src/msg"]
+  risk_labels: ["needs-qa", "urgent", "regression", "blocker"]
+  # from_tag: v19.2.1
+  # to_tag: v19.2.2
+
+llm:
+  enabled: false  # set true to enable hybrid model (needs 10.64.66.91)
+  provider: anthropic  # anthropic | ollama | openai | watsonx
+  model: claude-sonnet-4-20250514  # anthropic: claude-sonnet-4-20250514 | claude-opus-4-20250514 | rits/meta-models/Muse-Spark-Open-816B-A42B-NVFP4 via rits gateway
+  api_base: https://api.anthropic.com  # anthropic | http://10.64.66.91:11434 for ollama | https://api.rits.example.com/v1 for rits
+  api_key: ${ANTHROPIC_API_KEY:-}
+  timeout: 45
+
+history:
+  backend: sqlite  # sqlite | json | polarion
+  sqlite_path: .trace/history.db
+  json_path: .trace/history.json
+  new_threshold_runs: 5
+  polarion_url: ${POLARION_URL:-}
+  polarion_token: ${POLARION_TOKEN:-}
+
+report:
+  output_dir: ./reports  # on 10.64.66.91 use /var/www/trace
+  formats: [html, json]
+  publish_to_jenkins: false
+  jenkins_artifact_path: reports
+
+notify:
+  slack_webhook: ${SLACK_WEBHOOK:-}
+  email_enabled: false
+  smtp_host: smtp.example.com
+  owner_resolve: github  # github | ldap | static_map
+  owner_map:
+    "rgw": "rgw-qe@ibm.com"
+    "rbd": "rbd-qe@ibm.com"
+
+rerun:
+  enabled: true
+  jenkins_rerun_param: RERUN_TESTS
+  mode: selective  # selective | full
+
+logging:
+  level: INFO
+  file: .trace/trace.log

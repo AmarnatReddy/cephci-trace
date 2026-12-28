@@ -1,0 +1,49 @@
+// Add to ceph-qe-jenkins Jenkinsfile — post stage for cephci-trace
+pipeline {
+  agent any
+  parameters {
+    string(name: 'CEPH_VERSION', defaultValue: '20.2.2-395')
+    string(name: 'RERUN_TESTS', defaultValue: '', description: 'TRC selective rerun (auto-filled)')
+  }
+  stages {
+    stage('BVT') { steps { sh 'cephci run --suite bvt --junit results/junit.xml' } }
+    stage('Sanity') { steps { sh 'cephci run --suite sanity --junit results/junit.xml' } }
+  }
+  post {
+    always {
+      // TRC analysis — runs even on failure
+      sh '''
+        pip install -q -e /opt/cephci-trace || pip install -q cephci-trace
+        cephci-trace analyze \
+          --job "$JOB_NAME" --build "$BUILD_NUMBER" \
+          --manifest https://raw.githubusercontent.com/ibmstorage/qe-ceph-manifest/main/ibm/9.2.yaml \
+          --channel nightly \
+          --prev-build stable \
+          --jenkins-url "$JENKINS_URL" \
+          --rerun \
+          --notify-owner || true
+      '''
+      // publish HTML (requires HTML Publisher plugin)
+      publishHTML([
+        allowMissing: false,
+        alwaysLinkToLastBuild: true,
+        keepAll: true,
+        reportDir: "reports/trace-${BUILD_NUMBER}",
+        reportFiles: "index.html",
+        reportName: "TRC Analysis"
+      ])
+      archiveArtifacts artifacts: "reports/trace-*/trace.json, reports/trace-*/index.html", allowEmptyArchive: true
+
+      // propagate rerun detail to build description
+      script {
+        def trace = readJSON file: "reports/trace-${BUILD_NUMBER}/trace.json"
+        def cats = trace.summary.by_category
+        def desc = "TRC: product=${cats.product ?: 0} env=${cats.environment ?: 0} script=${cats.script ?: 0}"
+        if (trace.reruns) {
+          desc += " | rerun: ${trace.reruns[0].queue_url}"
+        }
+        currentBuild.description = desc
+      }
+    }
+  }
+}

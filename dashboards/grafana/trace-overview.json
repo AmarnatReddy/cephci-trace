@@ -1,0 +1,28 @@
+{
+  "__inputs": [],
+  "title": "cephci-trace Overview",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Failures by Category (24h)",
+      "targets": [{"expr": "sum by (category) (increase(trace_failures_total[24h]))"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Environment Rerun Success Rate",
+      "targets": [{"expr": "rate(trace_reruns_success_total[1h]) / rate(trace_reruns_total[1h])"}]
+    },
+    {
+      "type": "table",
+      "title": "Top Flaky Tests (7d)",
+      "targets": [{"expr": "topk(10, sum by (test_name) (trace_script_failures_total))"}]
+    }
+  ],
+  "templating": {
+    "list": [
+      {"name": "job", "query": "label_values(trace_failures_total, job)", "type": "query"},
+      {"name": "build", "query": "label_values(trace_failures_total, build)", "type": "query"}
+    ]
+  },
+  "description": "Import into Grafana — expects Prometheus metrics from cephci-trace exporter (see docs/ARCHITECTURE.md)."
+}

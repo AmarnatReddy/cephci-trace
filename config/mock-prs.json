@@ -1,0 +1,35 @@
+[
+  {
+    "number": 67234,
+    "title": "rgw: fix bucket replication race causing 500 on concurrent create",
+    "url": "https://github.com/ceph/ceph/pull/67234",
+    "state": "merged",
+    "author": "jdoe",
+    "labels": ["needs-qa", "rgw", "regression"],
+    "files_changed": ["src/rgw/rgw_bucket.cc", "src/rgw/rgw_op.cc"],
+    "component": "rgw",
+    "confidence": 0.9
+  },
+  {
+    "number": 67210,
+    "title": "osd: handle pg stuck warning during backfill",
+    "url": "https://github.com/ceph/ceph/pull/67210",
+    "state": "merged",
+    "author": "asmith",
+    "labels": ["osd"],
+    "files_changed": ["src/osd/osd.cc"],
+    "component": "osd",
+    "confidence": 0.45
+  },
+  {
+    "number": 67198,
+    "title": "common: update ceph.conf parser for new rgw ssl options",
+    "url": "https://github.com/ceph/ceph/pull/67198",
+    "state": "merged",
+    "author": "bwilson",
+    "labels": ["urgent"],
+    "files_changed": ["src/common/ceph_context.cc"],
+    "component": "common",
+    "confidence": 0.3
+  }
+]
