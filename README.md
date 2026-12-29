@@ -1,131 +1,90 @@
-# cephci-trace — Test Regression Analysis and Classification Engine
+# cephci-trace
 
-> Automated failure triage for cephci **BVT & Sanity** runs.  
-> Classifies every failure as **Product / Environment / Script** issue, correlates with Ceph PRs, triggers reruns, and publishes an analysis report alongside the Jenkins report.
+**Automated Test Failure Analysis (TFA)** for IBM Storage Ceph QE (`cephci`).
 
-```
-Jenkins BVT/Sanity Run
-        │
-        ▼
-┌─────────────────────────────────┐
-│  Collectors                     │  Jenkins API, Build Manifest, Ceph PRs, History Store
-│  (jenkins / manifest / ceph)    │
-└──────────┬──────────────────────┘
-           ▼
-┌─────────────────────────────────┐
-│  Analyzers                      │  Log parsing + heuristics
-│  • product  • env  • script     │
-└──────────┬──────────────────────┘
-           ▼
-┌─────────────────────────────────┐
-│  Classification Engine          │  Orchestrates analyzers, ranks confidence
-│  + PR Correlation               │  Maps failures → PRs between builds
-└──────────┬──────────────────────┘
-           ▼
-┌─────────────────────────────────┐
-│  Actions                        │  Rerun trigger, owner notify, AI creation
-└──────────┬──────────────────────┘
-           ▼
-┌─────────────────────────────────┐
-│  Reporters                      │  HTML + JSON report → Jenkins publisher
-└─────────────────────────────────┘
-```
+Classifies CI failures as **Product / Environment / Script**, correlates cephci test-file and Ceph product PRs, builds **cross-version PASS/FAIL timelines**, optionally uses **EnMaaS (Muse Spark)** for ambiguous cases, and publishes HTML/JSON reports (plus a generate-report UI).
 
-## Classification Logic (Day-1 → Day-4 TFA ready)
+> **AI agents:** start with [`AGENTS.md`](./AGENTS.md) — architecture, log layouts, LLM pitfalls, and edit map.
 
-| Class | Signal | Action |
-|-------|--------|--------|
-| **Product Issue** | Test logic failure after infra OK; correlates to Ceph PRs merged between `prev_build` → `curr_build` | List suspect PRs (component match + file touch + label) with link & confidence |
-| **Environment Issue** | Setup phase fail: `repo 404`, `image pull backoff`, DNS, SSH, infra `5xx` | Tag sub-reason (`repo`/`image`/`infra`) + **auto-trigger rerun** via Jenkins API |
-| **Script Issue** | Exception in `cephci` harness / new test not in history | Check history store: if **new** → notify author + create AI; if **old+flaky** → rerun & re-classify |
+## Why this exists (vs QE dashboard)
 
-## Quick Start
+| | **ceph-qe-dashboard** | **cephci-trace (this repo)** |
+|---|---|---|
+| Question | What’s red on version X? | Why did *this* test fail? |
+| Triage | Mostly human notes | Automatic + confidence + evidence |
+| History | Same build stream | Cross-version last known PASS when the test ran elsewhere |
+| Code change signal | Limited | PRs touching the failing test module |
+| LLM | No | EnMaaS / Muse Spark (+ Ollama fallback) |
+
+## Features
+
+- Collect from Jenkins, local JUnit, or IBM log paths (`/mnt/cephci` ↔ `http://…/logs/IBM/…`)
+- Sanity / BVT / **regression component** layouts (`…/regression/<ver>/<component>/<run>/logs`)
+- Heuristic + optional LLM hybrid classification
+- Full `.err` traces in report, stacktrace modal, last-N timeline
+- FastAPI UI with step progress and model status
+- Optional Jenkins selective rerun for env/flaky
+
+## Quick start
 
 ```bash
-# 1. Install
-pip install -e .
-
-# 2. Configure (copy example)
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev,server]"
 cp config/trace.example.yaml config/trace.yaml
-# edit JENKINS_URL, GITHUB_TOKEN, manifest URL
+# set tokens via env or a local config/trace.env (never commit secrets)
 
-# 3. Run analysis on a Jenkins build
 cephci-trace analyze \
-  --jenkins-url https://jenkins.example.com \
-  --job "cephci-bvt" --build 395 \
-  --manifest https://raw.githubusercontent.com/ibmstorage/qe-ceph-manifest/main/ibm/9.2.yaml \
-  --prev-build 394
+  --job sanity-10.0 \
+  --build 21.1.1-28/22 \
+  --job-kind sanity \
+  --log-base http://9.11.121.102/logs
 
-# 4. View report
-open reports/trace-395/index.html
+# Report UI (analysis host)
+./scripts/start_ui.sh
+# → http://127.0.0.1:8080/
 ```
 
-## Integration with ceph-qe-jenkins
+Paste a full IBM run logs URL in the UI (e.g. `…/regression/20.2.2-392/nfs-ganesha/167/logs/`) — kind/build/component are inferred.
 
-Add to your `Jenkinsfile` post stage:
+## Config
 
-```groovy
-post {
-  always {
-    sh 'cephci-trace analyze --job $JOB_NAME --build $BUILD_NUMBER --publish'
-    publishHTML([reportDir: 'reports/trace-${BUILD_NUMBER}', reportFiles: 'index.html', reportName: 'TRACE Analysis'])
-    archiveArtifacts 'reports/trace-*/trace.json'
-  }
-}
+See `config/trace.example.yaml`. Secrets:
+
+```bash
+# config/trace.env  (gitignored)
+GITHUB_TOKEN=…
+ANTHROPIC_API_KEY=…   # EnMaaS bearer token
+LLM_API_KEY=…         # optional alias
 ```
 
-See `scripts/jenkinsfile.example` and `docs/ARCHITECTURE.md`.
+EnMaaS base must be `https://api.enmaas.devshift.net/v1` (include `/v1`).
 
-## Repos Integrated
+## Docs
 
-- **cephci**: https://github.com/red-hat-storage/cephci
-- **ceph-qe-jenkins**: https://github.com/ibmstorage/ceph-qe-jenkins
-- **ceph upstream**: https://github.com/ceph/ceph
-- **manifests**: https://github.com/ibmstorage/qe-ceph-manifest
+| Doc | Contents |
+|-----|----------|
+| [`AGENTS.md`](./AGENTS.md) | Agent onboarding (start here for AI-assisted work) |
+| [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | Module map |
+| [`docs/CLASSIFICATION_RULES.md`](./docs/CLASSIFICATION_RULES.md) | Product / env / script rules |
+| [`docs/RUNBOOK.md`](./docs/RUNBOOK.md) | Ops runbook |
+| [`docs/API.md`](./docs/API.md) | HTTP API notes |
+| [`docs/HANDOVER.md`](./docs/HANDOVER.md) | TFA checklist / credentials |
 
-## CLI Reference
+## Layout
 
-```
-cephci-trace analyze   --job --build [--manifest] [--prev-build] [--publish] [--rerun]
-cephci-trace prs       --from-tag v20.2.2-394 --to-tag v20.2.2-395  (ceph PR delta)
-cephci-trace history   --test-suite sanity --last-n 20              (history lookup)
-cephci-trace rerun     --job --build --tests <list>
-cephci-trace report    --input trace.json --format html
-```
-
-## Config — `config/trace.yaml`
-
-```yaml
-jenkins:
-  url: https://jenkins.ceph.lab
-  user: trace-bot
-  token: ${JENKINS_TOKEN}
-
-github:
-  token: ${GITHUB_TOKEN}
-  ceph_repo: ceph/ceph
-  cephci_repo: red-hat-storage/cephci
-
-manifest:
-  url: https://raw.githubusercontent.com/ibmstorage/qe-ceph-manifest/main/ibm/9.2.yaml
-  channel: nightly  # nightly | stable | rc | released
-
-classification:
-  rerun_on_env: true
-  rerun_on_flaky_script: true
-  notify_new_script_owner: true
-
-report:
-  output_dir: ./reports
-  publish_to_jenkins: true
+```text
+cephci_trace/
+  api.py              # FastAPI generate UI
+  cli.py
+  analyzers/          # environment, script, product, llm, log_parser
+  collectors/         # jenkins, log_server, run_timeline, cephci_git, ceph_prs, manifest
+  engine/             # triage, classifier, rerun
+  reporters/          # html, json
+  utils/log_paths.py  # IBM URL ↔ mount helpers
+scripts/start_ui.sh
+config/trace.example.yaml
 ```
 
-## Timeline — 4 Day TFA
+## License
 
-- **Day 1**: Scaffold, Jenkins + manifest collectors, log heuristics, HTML report
-- **Day 2**: Ceph PR correlation (git log + GitHub API), history store (SQLite), rerun hook
-- **Day 3**: Jenkins pipeline integration, owner notification, AI stub, e2e on real BVT
-- **Day 4**: Hardening, dashboards, docs, handover
-
----
-Generated for IBM Storage Ceph QE • 2026-12-23
+Apache-2.0

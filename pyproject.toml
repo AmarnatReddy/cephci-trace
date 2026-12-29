@@ -28,8 +28,9 @@ llm = ["openai>=1.0"]
 cephci-trace = "cephci_trace.cli:main"
 
 [project.urls]
-Repository = "https://github.com/ibmstorage/ceph-qe-jenkins"
-Homepage = "https://github.com/red-hat-storage/cephci"
+Repository = "https://github.com/ibmstorage/cephci-trace"
+Homepage = "https://github.com/ibmstorage/cephci-trace"
+Documentation = "https://github.com/ibmstorage/cephci-trace/blob/main/AGENTS.md"
 
 [build-system]
 requires = ["hatchling"]
